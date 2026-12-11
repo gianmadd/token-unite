@@ -13,6 +13,7 @@ export async function main(env: NodeJS.ProcessEnv, github: GitHub = restGitHub(e
     onPullRequest: Boolean(event.issue.pull_request),
     author: event.comment.user.login,
     body: event.comment.body ?? '',
+    commentUrl: event.comment.html_url,
   }, new Date());
 }
 

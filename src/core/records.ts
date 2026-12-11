@@ -53,3 +53,6 @@ export function claimOf(records: TaskRecord[]): Claim | null {
 }
 
 export const priorWorkOf = (records: TaskRecord[]): string | null => latest(records, 'released', 'rejected')?.priorWork ?? null;
+
+/** Where the Submission of a submitted Task is: the link of its latest submitted or proposed record. */
+export const submissionOf = (records: TaskRecord[]): string | null => latest(records, 'submitted', 'proposed')?.link ?? null;
