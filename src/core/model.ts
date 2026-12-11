@@ -1,5 +1,5 @@
 // Domain model (see GLOSSARY.md) and how it is read from GitHub issues.
-import type { Issue } from './github.ts';
+import type { Issue, Label } from './github.ts';
 import { claimOf, priorWorkOf, type TaskRecord } from './records.ts';
 
 export const TASK_TYPES = ['planning', 'research', 'implement', 'review'] as const;
@@ -51,6 +51,20 @@ export interface Snapshot {
 
 export const GOAL_LABEL = 'goal';
 export const CLAIM_HOURS = 48;
+export const MAINTENANCE_GOAL = 'Maintenance';
+
+/** The labels of the contract, with the glossary's definitions shortened. */
+export const LABELS: Label[] = [
+  { name: GOAL_LABEL, color: '5319e7', description: 'An outcome the Maintainer wants, broken down into Tasks' },
+  { name: 'type:planning', color: '0e8a16', description: 'Task type: the Submission is new Tasks' },
+  { name: 'type:research', color: '1d76db', description: 'Task type: the Submission is a document' },
+  { name: 'type:implement', color: 'fbca04', description: 'Task type: the Submission is a pull request' },
+  { name: 'type:review', color: 'd93f0b', description: 'Task type: the Submission is findings on a pull request' },
+  { name: 'status:proposed', color: 'c5def5', description: 'Suggested, not yet approved by the Maintainer' },
+  { name: 'status:ready', color: '0e8a16', description: 'Approved by the Maintainer, open to Claims' },
+  { name: 'status:claimed', color: 'fbca04', description: 'A Contributor holds the Claim' },
+  { name: 'status:submitted', color: '1d76db', description: 'Submission delivered, waiting for the Maintainer' },
+];
 
 /** Reads a Task from an issue; null when the issue is not a valid Task. */
 export function taskFrom(issue: Issue, records: TaskRecord[], blockedBy: number[]): Task | null {
