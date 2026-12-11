@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sample": "SAMPLE=1 vite",
     "snapshot": "node scripts/snapshot.ts",
     "build": "node scripts/snapshot.ts && vite build",
     "test": "node --test 'src/**/*.test.ts'",
