@@ -1,5 +1,6 @@
 // Domain model (see GLOSSARY.md) and how it is read from GitHub issues.
 import type { Issue } from './github.ts';
+import { claimOf, priorWorkOf, type TaskRecord } from './records.ts';
 
 export const TASK_TYPES = ['planning', 'research', 'implement', 'review'] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
@@ -49,9 +50,10 @@ export interface Snapshot {
 }
 
 export const GOAL_LABEL = 'goal';
+export const CLAIM_HOURS = 48;
 
 /** Reads a Task from an issue; null when the issue is not a valid Task. */
-export function taskFrom(issue: Issue): Task | null {
+export function taskFrom(issue: Issue, records: TaskRecord[], blockedBy: number[]): Task | null {
   const names = issue.labels.map((l) => l.name);
   const type = labelValue(names, 'type:', TASK_TYPES);
   // A pull request, no single Task type, or closed without being done: not on the board.
@@ -64,23 +66,22 @@ export function taskFrom(issue: Issue): Task | null {
     url: issue.html_url,
     type,
     status,
-    // Filled from the Action's records and GitHub's dependencies by a later ticket.
-    claim: null,
-    blockedBy: [],
-    priorWork: null,
+    claim: status === 'claimed' ? claimOf(records) : null,
+    blockedBy,
+    priorWork: status === 'ready' ? priorWorkOf(records) : null,
   };
 }
 
 /** Claimable: ready and not Blocked. */
 export const isClaimable = (task: Task): boolean => task.status === 'ready' && task.blockedBy.length === 0;
 
-export function goalFrom(issue: Issue, subIssues: Issue[]): Goal {
+export function goalFrom(issue: Issue, tasks: Task[]): Goal {
   return {
     number: issue.number,
     title: issue.title,
     url: issue.html_url,
     open: issue.state === 'open',
-    tasks: subIssues.map(taskFrom).filter((t): t is Task => t !== null),
+    tasks,
   };
 }
 

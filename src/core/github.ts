@@ -10,7 +10,6 @@ export interface Issue {
   state_reason?: string | null;
   labels: { name: string }[];
   user: { login: string };
-  assignees?: { login: string }[]; // read only until Claims come from records
   pull_request?: unknown; // present when the "issue" is a pull request
 }
 export interface Comment { body: string; user: { login: string }; created_at: string }

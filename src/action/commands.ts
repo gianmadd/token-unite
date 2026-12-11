@@ -1,0 +1,87 @@
+// Comment commands: parse, check, carry out, reply once.
+import type { GitHub } from '../core/github.ts';
+import { MANIFEST_PATH, parseManifest, type Manifest } from '../core/manifest.ts';
+import { CLAIM_HOURS } from '../core/model.ts';
+import { readTask, setStatus, type TaskContext } from '../core/project.ts';
+import { writeRecord, type RefusalReason, type TaskRecord } from '../core/records.ts';
+
+export type CommandName = keyof typeof HANDLERS;
+export interface Command { name: CommandName; argument: string; payload: string }
+export interface CommentEvent { repo: string; issue: number; onPullRequest: boolean; author: string; body: string }
+export interface CommandContext extends TaskContext {
+  github: GitHub; repo: string; now: Date; author: string; command: Command; manifest: Manifest; isMaintainer: boolean;
+}
+export interface Outcome { text: string; record: TaskRecord }
+export type Handler = (ctx: CommandContext) => Promise<Outcome>; // applies its own effects
+
+/** The command on the first line of a comment, if it is one this Action carries out. */
+export function parseCommand(body: string): Command | null {
+  const [first, ...rest] = body.split('\n');
+  const m = /^\/([a-z]+)(?: +(\S.*?))?\s*$/i.exec(first);
+  const name = m?.[1].toLowerCase();
+  if (!m || !name || !Object.hasOwn(HANDLERS, name)) return null;
+  return { name: name as CommandName, argument: m[2] ?? '', payload: rest.join('\n') };
+}
+
+export async function handleComment(github: GitHub, event: CommentEvent, now: Date): Promise<void> {
+  const command = event.onPullRequest ? null : parseCommand(event.body);
+  if (!command) return;
+  const manifest = parseManifest(await github.readFile(event.repo, MANIFEST_PATH));
+  const task = manifest && (await readTask(github, event.repo, event.issue));
+  if (!manifest || !task) return;
+  const ctx: CommandContext = {
+    ...task, github, repo: event.repo, now, author: event.author, command, manifest,
+    isMaintainer: await github.canWrite(event.repo, event.author),
+  };
+  // done is final: the Task is closed, so no command changes it.
+  const { text, record } = task.task.status === 'done'
+    ? refuse(ctx, 'done', `Not carried out. This Task is done, and a done Task does not change.`)
+    : await HANDLERS[command.name](ctx);
+  await github.comment(event.repo, event.issue, writeRecord(text, record));
+}
+
+const record = (ctx: CommandContext, event: TaskRecord['event'], extra: Partial<TaskRecord> = {}): TaskRecord =>
+  ({ v: 1, event, by: ctx.author, at: ctx.now.toISOString(), ...extra });
+
+const refuse = (ctx: CommandContext, reason: RefusalReason, text: string): Outcome =>
+  ({ text, record: record(ctx, 'refused', { command: ctx.command.name, reason }) });
+
+const when = (iso: string): string =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date(iso)) + ' UTC';
+
+const claim: Handler = async (ctx) => {
+  const { status, claim, blockedBy, priorWork } = ctx.task;
+  if (status === 'claimed')
+    return refuse(ctx, 'already_claimed', claim
+      ? `Not claimed. @${claim.by} holds the Claim until ${when(claim.expiresAt)}.`
+      : 'Not claimed. Another Contributor holds the Claim.');
+  if (status !== 'ready') return refuse(ctx, 'not_ready', `Not claimed. This Task is ${status}, and only a ready Task can be claimed.`);
+  if (blockedBy.length)
+    return refuse(ctx, 'blocked', `Not claimed. This Task is Blocked: it waits for ${blockedBy.map((n) => `#${n}`).join(', ')}, which is still open. Try again when it is done.`);
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'claimed');
+  const expiresAt = new Date(ctx.now.getTime() + CLAIM_HOURS * 3600_000).toISOString();
+  const lines = [`Claimed by @${ctx.author} until ${when(expiresAt)} (${CLAIM_HOURS} hours).`];
+  if (ctx.manifest.rules) lines.push(`Rules: ${ctx.manifest.rules}`);
+  if (priorWork) lines.push(`Prior work: ${priorWork}`);
+  lines.push('Give it back with /release.');
+  return { text: lines.join('\n'), record: record(ctx, 'claimed', { expiresAt }) };
+};
+
+const release: Handler = async (ctx) => {
+  const holder = ctx.task.status === 'claimed' ? ctx.task.claim?.by : undefined;
+  if (holder?.toLowerCase() !== ctx.author.toLowerCase())
+    return refuse(ctx, 'not_holder', holder
+      ? `Not released. Only @${holder}, who holds the Claim, can release it.`
+      : 'Not released. Nobody holds a Claim on this Task.');
+  const link = ctx.command.argument;
+  if (link && !/^https?:\/\/\S+$/.test(link)) return refuse(ctx, 'bad_link', 'Not released. The link after /release must be a URL. Send /release again with a URL, or with none.');
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'ready');
+  return {
+    text: `Released by @${ctx.author}. This Task is ready again.${link ? ` Prior work: ${link}` : ''}`,
+    record: record(ctx, 'released', link ? { priorWork: link } : {}),
+  };
+};
+
+// Only these two commands exist so far; any other name is ignored without a reply.
+export const HANDLERS = { claim, release };
