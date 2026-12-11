@@ -14,7 +14,7 @@ const NOW = new Date('2026-12-11T00:00:00Z');
 
 function sandbox() {
   const gh = fakeGitHub();
-  gh.addRepo(repo('o/slug', 'From description'), { '.token-unite.yml': 'rules: Small.' });
+  gh.addRepo(repo('o/slug', 'From description'), { '.token-unite.yml': 'rules: Small.\nmax_open_prs: 2' });
   const goal = gh.addIssue('o/slug', { number: 1, title: 'Ship', labels: [{ name: 'goal' }] });
   gh.addIssue('o/slug', { number: 2, title: 'Strip', labels: [{ name: 'type:implement' }, { name: 'status:ready' }] }, goal.number);
   return gh;
@@ -28,6 +28,10 @@ test('a Project with its Goals and Tasks', async () => {
   assert.equal(p.repo, 'o/slug');
   assert.equal(p.pitch, 'From description');
   assert.equal(p.stars, 3);
+  assert.equal(s.version, 2);
+  assert.equal(p.maintainer, 'o');
+  assert.equal(p.rules, 'Small.');
+  assert.equal(p.maxOpenPrs, 2);
   assert.equal(p.goals[0].title, 'Ship');
   assert.deepEqual(p.goals[0].tasks.map((t) => [t.number, t.type, t.status]), [[2, 'implement', 'ready']]);
 });

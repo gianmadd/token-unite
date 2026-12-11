@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { taskFrom, goalFrom } from './model.ts';
+import { taskFrom, goalFrom, isClaimable } from './model.ts';
 import type { Issue } from './github.ts';
 
 const issue = (labels: string[], extra: Partial<Issue> = {}): Issue => ({
@@ -37,10 +37,18 @@ test('closed is done, closed as not planned is dropped', () => {
   assert.equal(taskFrom(issue(['type:review'], { state: 'closed', state_reason: 'not_planned' })), null);
 });
 
-test('claimedBy is the assignee, only while claimed', () => {
-  const by = [{ login: 'ada' }];
-  assert.equal(taskFrom(issue(['type:research', 'status:claimed'], { assignees: by }))?.claimedBy, 'ada');
-  assert.equal(taskFrom(issue(['type:research', 'status:ready'], { assignees: by }))?.claimedBy, null);
+test('Claim, blockers and Prior work are present and empty until later tickets fill them', () => {
+  const t = taskFrom(issue(['type:research', 'status:claimed'], { assignees: [{ login: 'ada' }] }));
+  assert.equal(t?.claim, null);
+  assert.deepEqual(t?.blockedBy, []);
+  assert.equal(t?.priorWork, null);
+});
+
+test('only a ready Task that is not Blocked is claimable', () => {
+  const task = taskFrom(issue(['type:implement', 'status:ready']))!;
+  assert.equal(isClaimable(task), true);
+  assert.equal(isClaimable({ ...task, blockedBy: [3] }), false);
+  assert.equal(isClaimable({ ...task, status: 'proposed' }), false);
 });
 
 test('a Goal keeps only its valid Tasks', () => {

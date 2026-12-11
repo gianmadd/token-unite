@@ -17,6 +17,9 @@ export async function buildSnapshot(github: GitHub, now: Date): Promise<Snapshot
         url: r.html_url,
         pitch: manifest.pitch ?? r.description ?? '',
         stars: r.stargazers_count,
+        maintainer: r.owner,
+        rules: manifest.rules,
+        maxOpenPrs: manifest.maxOpenPrs,
         goals: await readGoals(github, r.full_name),
       };
     }),
@@ -26,5 +29,5 @@ export async function buildSnapshot(github: GitHub, now: Date): Promise<Snapshot
       if (result.value) projects.push(result.value);
     } else console.warn(`snapshot: skipped a repo: ${result.reason.message}`);
   }
-  return { generatedAt: now.toISOString(), projects };
+  return { version: 2, generatedAt: now.toISOString(), projects };
 }

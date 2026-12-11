@@ -13,7 +13,14 @@ export interface Task {
   url: string;
   type: TaskType;
   status: TaskStatus;
-  claimedBy: string | null;
+  claim: Claim | null; // non-null only when claimed
+  blockedBy: number[]; // open Tasks this one waits for
+  priorWork: string | null; // link, only when ready
+}
+
+export interface Claim {
+  by: string;
+  expiresAt: string;
 }
 
 export interface Goal {
@@ -29,10 +36,14 @@ export interface Project {
   url: string;
   pitch: string;
   stars: number;
+  maintainer: string;
+  rules: string | null;
+  maxOpenPrs: number | null;
   goals: Goal[];
 }
 
 export interface Snapshot {
+  version: 2;
   generatedAt: string;
   projects: Project[];
 }
@@ -53,9 +64,15 @@ export function taskFrom(issue: Issue): Task | null {
     url: issue.html_url,
     type,
     status,
-    claimedBy: status === 'claimed' ? (issue.assignees?.[0]?.login ?? null) : null,
+    // Filled from the Action's records and GitHub's dependencies by a later ticket.
+    claim: null,
+    blockedBy: [],
+    priorWork: null,
   };
 }
+
+/** Claimable: ready and not Blocked. */
+export const isClaimable = (task: Task): boolean => task.status === 'ready' && task.blockedBy.length === 0;
 
 export function goalFrom(issue: Issue, subIssues: Issue[]): Goal {
   return {
