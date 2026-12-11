@@ -13,10 +13,11 @@ Terms are defined in [GLOSSARY.md](GLOSSARY.md). Decisions are in [docs/adr](doc
 
 ## Current limits
 
-- This repository is private, and GitHub does not let a public repository use an Action stored in a private one. For now only the owner's private repositories can use it.
 - Projects are assumed safe to work on, and Contributors to act in good faith.
 - How a Contributor's agent is isolated while it works on someone else's repository is undecided ([ADR 0002](docs/adr/0002-agent-isolation-is-open.md)).
 - There is no Contributor's CLI yet: Contributors act by hand, as described below.
+- GitHub keeps only one pending run per concurrency group, so several commands on one Task within a few seconds can lose one without a reply. Send it again.
+- Two `/claim`s on different implement Tasks at the same moment can exceed `max_open_prs` by one.
 
 ## How a Task moves
 
@@ -163,6 +164,6 @@ Needs Node 24 and `npm ci`.
 | `npm test` | Runs the tests (`node --test`). |
 | `npm run typecheck` | Type-checks with `tsc`. |
 | `npm run dev:sample` | Starts the site on the sample snapshot in `src/site/sample-snapshot.json`. No GitHub needed. |
-| `npm run dev` | Starts the site on live data: it rebuilds the snapshot from GitHub every 30 seconds. Needs `GITHUB_TOKEN`, or a logged-in `gh`. |
+| `npm run dev` | Starts the site on live data: it rebuilds the snapshot from GitHub every 5 minutes. Needs `GITHUB_TOKEN`, or a logged-in `gh`. |
 | `npm run snapshot` | Writes `public/snapshot.json` from GitHub: every repository with the `token-unite` topic and a manifest. Same token. |
 | `npm run build` | Writes the snapshot, then builds the site. |

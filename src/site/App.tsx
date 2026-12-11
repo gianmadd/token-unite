@@ -13,7 +13,7 @@ export function useSnapshot(): SnapshotState {
   const [state, setState] = useState<SnapshotState>({ snapshot: null, error: null, stale: false });
   useEffect(() => {
     const load = () =>
-      fetch('/snapshot.json', { cache: 'no-store' })
+      fetch(`${import.meta.env.BASE_URL}snapshot.json`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot.json: ${r.status}`))))
         .then((s: Snapshot) => {
           if (s.version !== 2) throw new Error(`snapshot version ${s.version} is not supported`);

@@ -1,9 +1,5 @@
 name: token-unite
 description: Carries out the token-unite comment commands on a Project's Tasks.
-inputs:
-  token:
-    description: Token that reads and writes the Project's issues.
-    default: ${{ github.token }}
 runs:
   using: composite
   steps:
@@ -17,4 +13,4 @@ runs:
       shell: bash
       working-directory: ${{ github.action_path }}
       env:
-        GITHUB_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN: ${{ github.token }}
