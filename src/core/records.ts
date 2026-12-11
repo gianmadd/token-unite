@@ -29,8 +29,11 @@ const MARKER = /^<!-- token-unite: (\{[^\n]*\}) -->$/;
 /** The reply text followed by its record. The record is the last line, and `<` and `>` never appear raw inside it. */
 export function writeRecord(text: string, record: TaskRecord): string {
   const json = JSON.stringify(record).replaceAll('<', '\\u003c').replaceAll('>', '\\u003e');
-  return `${text.replaceAll('<!--', '&lt;!--')}\n<!-- token-unite: ${json} -->`;
+  return `${neutralise(text)}\n<!-- token-unite: ${json} -->`;
 }
+
+/** Text from people can never open a hidden marker. */
+export const neutralise = (text: string): string => text.replaceAll('<!--', '&lt;!--');
 
 /** Records in the Action's own comments, oldest first; a record counts only on the last line. */
 export function readRecords(comments: Comment[]): TaskRecord[] {
@@ -65,10 +68,10 @@ const REVIEW_MARKER = /<!-- token-unite: (\{"pullRequest":\d+,"task":\d+\}) -->/
 export const writeReviewLink = (body: string, { pullRequest, task }: ReviewLink): string =>
   `${body}\n<!-- token-unite: ${JSON.stringify({ pullRequest, task })} -->`;
 
-/** The marker the Action wrote; for a Task written by hand, the first pull request its text refers to (task 0: none). */
+/** The marker the Action wrote; for a Task written by hand, the pull request its text explicitly refers to (task 0: none). */
 export function readReviewLink(body: string): ReviewLink | null {
   const marked = REVIEW_MARKER.exec(body);
   if (marked) return JSON.parse(marked[1]);
-  const first = /(?:\/pull\/|#)(\d+)/.exec(body);
+  const first = /(?:\/pull\/|pull request #)(\d+)/i.exec(body);
   return first ? { pullRequest: Number(first[1]), task: 0 } : null;
 }

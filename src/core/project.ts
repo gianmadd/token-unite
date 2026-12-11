@@ -5,21 +5,21 @@ import { readRecords, type TaskRecord } from './records.ts';
 
 export interface TaskContext { issue: Issue; task: Task; goal: Issue; records: TaskRecord[] }
 
-/** A Task with its details; only a ready, claimed or submitted Task needs its comments and blockers read. */
-async function readIssue(github: GitHub, repo: string, issue: Issue): Promise<{ task: Task; records: TaskRecord[] } | null> {
+/** A Task with its details; only a Task with one of the `detailed` statuses has its comments and blockers read. */
+async function readIssue(github: GitHub, repo: string, issue: Issue, detailed: TaskStatus[]): Promise<{ task: Task; records: TaskRecord[] } | null> {
   const bare = taskFrom(issue, [], []);
-  if (!bare || (!['ready', 'claimed', 'submitted'].includes(bare.status))) return bare && { task: bare, records: [] };
+  if (!bare || !detailed.includes(bare.status)) return bare && { task: bare, records: [] };
   const [comments, blockedBy] = await Promise.all([github.listComments(repo, issue.number), github.listOpenBlockers(repo, issue.number)]);
   const records = readRecords(comments);
   return { task: taskFrom(issue, records, blockedBy)!, records };
 }
 
 export async function readGoals(github: GitHub, repo: string): Promise<Goal[]> {
-  // A pull request is never a Goal, whatever its labels say (a pull request is never a Task either).
+  // The board needs the comments of ready and claimed Tasks only. A pull request is never a Goal, whatever its labels say (a pull request is never a Task either).
   const goals = (await github.listGoals(repo)).filter((i) => !i.pull_request);
   return Promise.all(
     goals.map(async (g) => {
-      const read = await Promise.all((await github.listTasks(repo, g.number)).map((i) => readIssue(github, repo, i)));
+      const read = await Promise.all((await github.listTasks(repo, g.number)).map((i) => readIssue(github, repo, i, ['ready', 'claimed'])));
       return goalFrom(g, read.flatMap((r) => (r ? [r.task] : [])));
     }),
   );
@@ -30,7 +30,7 @@ export async function readTask(github: GitHub, repo: string, number: number): Pr
   const issue = await github.getIssue(repo, number);
   const goal = issue && !issue.pull_request ? await github.getParent(repo, number) : null;
   if (!issue || !goal || goal.pull_request || !goal.labels.some((l) => l.name === GOAL_LABEL)) return null;
-  const read = await readIssue(github, repo, issue);
+  const read = await readIssue(github, repo, issue, ['ready', 'claimed', 'submitted']);
   return read && { issue, goal, ...read };
 }
 

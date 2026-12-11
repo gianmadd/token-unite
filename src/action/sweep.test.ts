@@ -78,3 +78,11 @@ test('the entry point sweeps on the schedule event', async () => {
   await main({ GITHUB_EVENT_NAME: 'schedule', GITHUB_EVENT_PATH: path, GITHUB_REPOSITORY: REPO }, gh);
   assert.equal((await tasks(gh)).find((t) => t.number === 5)!.status, 'ready');
 });
+
+test('the sweep reads only the Tasks labelled claimed', async () => {
+  const gh = project();
+  const read: number[] = [];
+  const spy = { ...gh, getIssue: async (repo: string, n: number) => (read.push(n), gh.getIssue(repo, n)) };
+  await sweep(spy, REPO, T0);
+  assert.deepEqual(read, [5]);
+});

@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeGitHub } from '../core/fake-github.ts';
 import { buildSnapshot } from '../core/snapshot.ts';
@@ -157,4 +157,25 @@ test('the /claim reply says how to deliver, by Task type', async () => {
     [8, /\nDeliver with \/propose and the list of Tasks\. Give it back with \/release\.$/m],
   ];
   for (const [n, text] of want) { await say(gh, n, 'mira', '/claim'); assert.match(await lastReply(gh, n), text); }
+});
+
+test('a hand-written review Task refers to a pull request only explicitly, never by a bare #n', async () => {
+  const body = (text: string) => readReviewLink(text)?.pullRequest ?? null;
+  assert.equal(body('Part of #5. Review the parser.'), null);
+  assert.equal(body('Review https://github.com/o/slug/pull/11'), 11);
+  assert.equal(body('Please review pull request #11.'), 11);
+  assert.equal(body('Please review Pull Request #7'), 7);
+});
+
+test('/submit on an implement Task creates the review Task before the Task is submitted', async () => {
+  const gh = project();
+  await say(gh, 2, 'mira', '/claim');
+  const failing = { ...gh, addSubIssue: async () => { throw new Error('GitHub 500'); } };
+  const log = mock.method(console, 'error', () => {});
+  try {
+    await assert.rejects(say(failing, 2, 'mira', `/submit ${PR}`), /GitHub 500/);
+  } finally {
+    log.mock.restore();
+  }
+  assert.deepEqual(await statuses(gh, 2), ['status:claimed']); // a retry can still succeed
 });

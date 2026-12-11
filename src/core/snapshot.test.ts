@@ -62,3 +62,13 @@ test('a Task lists only its open blockers', async () => {
   assert.deepEqual(tasks.find((t) => t.number === 2)!.blockedBy, [3]);
   assert.deepEqual(tasks.find((t) => t.number === 3)!.blockedBy, []);
 });
+
+test('the snapshot reads comments and blockers only of ready and claimed Tasks', async () => {
+  const gh = sandbox();
+  for (const [n, s] of [[3, 'claimed'], [4, 'submitted'], [5, 'proposed']] as const)
+    gh.addIssue('o/slug', { number: n, labels: [{ name: 'type:implement' }, { name: `status:${s}` }] }, 1);
+  const read: number[] = [];
+  const spy = { ...gh, listComments: async (r: string, n: number) => (read.push(n), gh.listComments(r, n)) };
+  await buildSnapshot(spy, NOW);
+  assert.deepEqual(read.sort(), [2, 3]);
+});

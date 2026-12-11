@@ -4,7 +4,7 @@ import { MANIFEST_PATH, parseManifest, type Manifest } from '../core/manifest.ts
 import { CLAIM_HOURS, type TaskType } from '../core/model.ts';
 import { parseProposal } from './proposal.ts';
 import { inFlight, readGoals, readTask, setStatus, type TaskContext } from '../core/project.ts';
-import { readReviewLink, submissionOf, writeRecord, writeReviewLink, type RefusalReason, type TaskRecord } from '../core/records.ts';
+import { neutralise, readReviewLink, submissionOf, writeRecord, writeReviewLink, type RefusalReason, type TaskRecord } from '../core/records.ts';
 
 export type CommandName = keyof typeof HANDLERS;
 export interface Command { name: CommandName; argument: string; payload: string }
@@ -27,19 +27,29 @@ export function parseCommand(body: string): Command | null {
 export async function handleComment(github: GitHub, event: CommentEvent, now: Date): Promise<void> {
   const command = event.onPullRequest ? null : parseCommand(event.body);
   if (!command) return;
-  const manifest = parseManifest(await github.readFile(event.repo, MANIFEST_PATH));
-  const task = manifest && (await readTask(github, event.repo, event.issue));
-  if (!manifest || !task) return;
-  const ctx: CommandContext = {
-    ...task, github, repo: event.repo, now, author: event.author, commentUrl: event.commentUrl, command, manifest,
-    isMaintainer: await github.canWrite(event.repo, event.author),
-  };
-  // done is final: the Task is closed, so no command changes it.
-  const { text, record } = task.task.status === 'done'
-    ? refuse(ctx, 'done', `Not carried out. This Task is done, and a done Task does not change.`)
-    : await HANDLERS[command.name](ctx);
-  await github.comment(event.repo, event.issue, writeRecord(text, record));
+  try {
+    const manifest = parseManifest(await github.readFile(event.repo, MANIFEST_PATH));
+    const task = manifest && (await readTask(github, event.repo, event.issue));
+    if (!manifest || !task) return;
+    const ctx: CommandContext = {
+      ...task, github, repo: event.repo, now, author: event.author, commentUrl: event.commentUrl, command, manifest,
+      isMaintainer: await github.canWrite(event.repo, event.author),
+    };
+    // done is final: the Task is closed, so no command changes it.
+    const { text, record } = task.task.status === 'done'
+      ? refuse(ctx, 'done', `Not carried out. This Task is done, and a done Task does not change.`)
+      : await HANDLERS[command.name](ctx);
+    await github.comment(event.repo, event.issue, writeRecord(text, record));
+  } catch (e) {
+    console.error(e);
+    // The reply is best effort: GitHub may be what failed.
+    await github.comment(event.repo, event.issue,
+      `The command failed: GitHub returned an error. It may be partly done: check this Task's labels and the Tasks around it, then send the command again.`).catch(console.error);
+    throw e; // the workflow run fails, so its log shows it
+  }
 }
+
+const sameLogin = (a: string | undefined, b: string): boolean => a?.toLowerCase() === b.toLowerCase();
 
 const record = (ctx: CommandContext, event: TaskRecord['event'], extra: Partial<TaskRecord> = {}): TaskRecord =>
   ({ v: 1, event, by: ctx.author, at: ctx.now.toISOString(), ...extra });
@@ -72,7 +82,7 @@ const claim: Handler = async (ctx) => {
     return refuse(ctx, 'cap_reached', `Not claimed. This Project allows ${cap} implement Tasks claimed or submitted at once, and that many are. Try again when one is done.`);
   const reviewed = type === 'review' ? readReviewLink(ctx.issue.body) : null;
   const pr = reviewed && (await ctx.github.getPullRequest(ctx.repo, reviewed.pullRequest));
-  if (pr && pr.author.toLowerCase() === ctx.author.toLowerCase())
+  if (pr && sameLogin(pr.author, ctx.author))
     return refuse(ctx, 'own_pull_request', `Not claimed. You wrote pull request #${pr.number}, and its review is for someone else.`);
   await setStatus(ctx.github, ctx.repo, ctx.issue, 'claimed');
   const expiresAt = new Date(ctx.now.getTime() + CLAIM_HOURS * 3600_000).toISOString();
@@ -85,7 +95,7 @@ const claim: Handler = async (ctx) => {
 
 const release: Handler = async (ctx) => {
   const holder = ctx.task.status === 'claimed' ? ctx.task.claim?.by : undefined;
-  if (holder?.toLowerCase() !== ctx.author.toLowerCase())
+  if (!sameLogin(holder, ctx.author))
     return refuse(ctx, 'not_holder', holder
       ? `Not released. Only @${holder}, who holds the Claim, can release it.`
       : 'Not released. Nobody holds a Claim on this Task.');
@@ -100,7 +110,7 @@ const release: Handler = async (ctx) => {
 
 const submit: Handler = async (ctx) => {
   const { status, claim, type } = ctx.task;
-  if (status !== 'claimed' || claim?.by.toLowerCase() !== ctx.author.toLowerCase())
+  if (status !== 'claimed' || !sameLogin(claim?.by, ctx.author))
     return refuse(ctx, 'not_holder', 'Not submitted. Only the Contributor who holds the Claim can submit.');
   if (type === 'planning') return refuse(ctx, 'wrong_type', 'Not submitted. A planning Task is delivered with /propose, not /submit.');
   if (type === 'implement') return submitImplement(ctx);
@@ -116,7 +126,7 @@ const submit: Handler = async (ctx) => {
 
 const propose: Handler = async (ctx) => {
   const { status, claim, type } = ctx.task;
-  if (status !== 'claimed' || claim?.by.toLowerCase() !== ctx.author.toLowerCase())
+  if (status !== 'claimed' || !sameLogin(claim?.by, ctx.author))
     return refuse(ctx, 'not_holder', 'Not proposed. Only the Contributor who holds the Claim can propose.');
   if (type !== 'planning') return refuse(ctx, 'wrong_type', `Not proposed. /propose delivers a planning Task; this one is ${type}.`);
   const open = (await readGoals(ctx.github, ctx.repo)).flatMap((g) => g.tasks).filter((t) => t.status !== 'done').map((t) => t.number);
@@ -128,7 +138,7 @@ const propose: Handler = async (ctx) => {
     `#${c.issue.number} ${c.issue.title} · ${proposal.tasks[i].type}${c.waitsFor.length ? ` · waits for ${[...c.waitsFor].sort((a, b) => a - b).map((n) => `#${n}`).join(', ')}` : ''}`;
   try {
     for (const t of proposal.tasks) {
-      const issue = await ctx.github.createIssue(ctx.repo, { title: t.title, body: t.body, labels: [`type:${t.type}`, 'status:proposed'] });
+      const issue = await ctx.github.createIssue(ctx.repo, { title: t.title, body: neutralise(t.body), labels: [`type:${t.type}`, 'status:proposed'] });
       await ctx.github.addSubIssue(ctx.repo, ctx.goal.number, issue);
       created.push({ issue, waitsFor: [] });
     }
@@ -142,7 +152,8 @@ const propose: Handler = async (ctx) => {
         await ctx.github.addBlocker(ctx.repo, created[i].issue.number, blocker);
         created[i].waitsFor.push(blocker.number);
       }
-  } catch {
+  } catch (e) {
+    console.error(e);
     const text = [
       `GitHub failed after ${created.length} of ${proposal.tasks.length} Tasks were created. Created, and still proposed${created.length ? ':' : ' (none).'}`,
       ...created.map(line), 'Their dependencies may be incomplete. Ask the Maintainer to check them. This Task stays claimed.',
@@ -157,10 +168,10 @@ const propose: Handler = async (ctx) => {
   };
 };
 
-/** `#n` or a link to pull request n of this repository, with what follows it; null for anything else. */
-const pullRequestLink = (ctx: CommandContext, link: string): { number: number; tail: string } | null => {
-  const m = /^#(\d+)$/.exec(link) ?? new RegExp(`^https://github\\.com/${ctx.repo}/pull/(\\d+)(?=$|[/?#])(\\S*)$`, 'i').exec(link);
-  return m && { number: Number(m[1]), tail: m[2] ?? '' };
+/** `#n` or a link to (or into) pull request n of this repository; null for anything else. */
+const pullRequestLink = (ctx: CommandContext, link: string): { number: number } | null => {
+  const m = /^#(\d+)$/.exec(link) ?? new RegExp(`^https://github\\.com/${ctx.repo}/pull/(\\d+)(?=$|[/?#])\\S*$`, 'i').exec(link);
+  return m && { number: Number(m[1]) };
 };
 
 const submitImplement: Handler = async (ctx) => {
@@ -169,17 +180,17 @@ const submitImplement: Handler = async (ctx) => {
   const pr = await ctx.github.getPullRequest(ctx.repo, link.number);
   if (!pr) return refuse(ctx, 'bad_link', `Not submitted. #${link.number} is not a pull request in ${ctx.repo}.`);
   if (!pr.open) return refuse(ctx, 'bad_link', `Not submitted. Pull request #${pr.number} is closed. Open one and send /submit again.`);
-  if (pr.author.toLowerCase() !== ctx.author.toLowerCase())
+  if (!sameLogin(pr.author, ctx.author))
     return refuse(ctx, 'not_holder', `Not submitted. Pull request #${pr.number} was not written by you, and only its author can submit it.`);
   if (!pr.closes.includes(ctx.issue.number))
     return refuse(ctx, 'not_closing', `Not submitted. Pull request #${pr.number} does not close this Task when merged. Add "Closes #${ctx.issue.number}" to its description and send /submit again.`);
-  await setStatus(ctx.github, ctx.repo, ctx.issue, 'submitted');
   const review = await ctx.github.createIssue(ctx.repo, {
     title: `Review pull request #${pr.number}: ${ctx.issue.title}`,
     body: writeReviewLink(`Review pull request #${pr.number}, which delivers #${ctx.issue.number}.`, { pullRequest: pr.number, task: ctx.issue.number }),
     labels: ['type:review', 'status:ready'],
   });
   await ctx.github.addSubIssue(ctx.repo, ctx.goal.number, review);
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'submitted'); // last: a failure before it leaves the Task claimed, so a retry works
   return {
     text: `Submitted by @${ctx.author}. Review Task #${review.number} was created for pull request #${pr.number}. This Task is done when the pull request is merged.`,
     record: record(ctx, 'submitted', { link: pr.url, reviewTask: review.number }),
@@ -190,7 +201,7 @@ const submitReview: Handler = async (ctx) => {
   const link = ctx.command.argument;
   if (!/^https?:\/\/\S+$/.test(link)) return refuse(ctx, 'bad_link', 'Not submitted. Send /submit with the link to your review.');
   const reviewed = readReviewLink(ctx.issue.body);
-  if (reviewed && !new RegExp(`^https://github\\.com/${ctx.repo}/pull/${reviewed.pullRequest}(?=$|[/?#])`, 'i').test(link))
+  if (reviewed && pullRequestLink(ctx, link)?.number !== reviewed.pullRequest)
     return refuse(ctx, 'bad_link', `Not submitted. The link must point inside pull request #${reviewed.pullRequest}, which this Task reviews.`);
   await setStatus(ctx.github, ctx.repo, ctx.issue, 'submitted');
   return {
@@ -219,8 +230,9 @@ const accept: Handler = async (ctx) => {
   if (refused) return refused;
   if (ctx.task.type === 'implement')
     return refuse(ctx, 'wrong_type', 'Not accepted. An implement Task is done when its pull request is merged, so /accept does not apply.');
-  await ctx.github.removeLabel(ctx.repo, ctx.issue.number, 'status:submitted');
+  // Close first: a failed close must not leave the Task without a status.
   await ctx.github.closeIssue(ctx.repo, ctx.issue.number, 'completed');
+  await ctx.github.removeLabel(ctx.repo, ctx.issue.number, 'status:submitted');
   return { text: `Accepted by @${ctx.author}. This Task is done.`, record: record(ctx, 'accepted') };
 };
 

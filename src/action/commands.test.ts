@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -301,4 +301,66 @@ test('/accept and /reject on a Task that is not submitted are refused; a hand-se
     await say(gh, 5, 'gianmadd', cmd);
     assert.deepEqual([(await gh.getIssue(REPO, 5))!.state, (await lastRecord(gh, 5)).reason], ['closed', 'done']);
   }
+});
+
+/** Everything that exists on GitHub for the Project, as one string. */
+const everything = async (gh: ReturnType<typeof fakeGitHub>) => {
+  const issues = [(await gh.getIssue(REPO, 1))!, ...(await gh.listTasks(REPO, 1))];
+  return JSON.stringify([issues, await Promise.all(issues.map((i) => gh.listComments(REPO, i.number)))]);
+};
+
+test('invariant: a refused /release, /propose or research /submit changes nothing but the reply', async () => {
+  const gh = research();
+  await say(gh, 9, 'mira');
+  await say(gh, 10, 'mira');
+  const cases: [number, string, string, string][] = [
+    [9, 'eve', '/release', 'not_holder'],
+    [9, 'mira', '/release soon', 'bad_link'],
+    [9, 'mira', '/submit\n', 'missing_reason'],
+    [9, 'eve', '/submit\ntext', 'not_holder'],
+    [10, 'mira', '/propose\nno block', 'invalid_proposal'],
+    [10, 'eve', '/propose\n```yaml\n- title: a\n  type: research\n  body: x\n```', 'not_holder'],
+  ];
+  for (const [n, who, body, reason] of cases) {
+    const before = JSON.parse(await everything(gh));
+    await say(gh, n, who, body);
+    const after = JSON.parse(await everything(gh));
+    assert.equal((await lastRecord(gh, n)).reason, reason);
+    const at = before[0].findIndex((i: { number: number }) => i.number === n);
+    assert.equal(after[1][at].length, before[1][at].length + 1); // the reply
+    after[1][at].pop();
+    assert.deepEqual(after, before);
+  }
+});
+
+test('invariant: a Task has exactly one holder across claim, refused claim, release and claim by another', async () => {
+  const gh = project();
+  const holder = async () => (await buildSnapshot(gh, NOW)).projects[0].goals[0].tasks.find((t) => t.number === 2)!.claim?.by ?? null;
+  const steps: [string, string, string | null][] = [
+    ['mira', '/claim', 'mira'], ['eve', '/claim', 'mira'], ['eve', '/release', 'mira'],
+    ['mira', '/release', null], ['eve', '/claim', 'eve'], ['mira', '/claim', 'eve'],
+  ];
+  for (const [who, body, expected] of steps) {
+    await say(gh, 2, who, body);
+    assert.equal(await holder(), expected, `${who} ${body}`);
+    assert.ok((await statuses(gh, 2)).length === 1);
+  }
+});
+
+test('a GitHub failure is logged, answered with a short reply, and fails the run', async () => {
+  const gh = research();
+  await say(gh, 9, 'mira');
+  await say(gh, 9, 'mira', '/submit\ntext');
+  gh.grantWrite(REPO, 'gianmadd');
+  const failing = { ...gh, closeIssue: async () => { throw new Error('GitHub 500'); } };
+  const log = mock.method(console, 'error', () => {});
+  try {
+    await assert.rejects(say(failing, 9, 'gianmadd', '/accept'), /GitHub 500/);
+  } finally {
+    log.mock.restore();
+  }
+  assert.equal(log.mock.callCount(), 1);
+  assert.match((await replies(gh, 9)).at(-1)!.body, /^The command failed/);
+  // The Task still has its status label: a failed close never leaves it without one.
+  assert.deepEqual(await statuses(gh, 9), ['status:submitted']);
 });

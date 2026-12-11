@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACTION_LOGIN } from '../core/github.ts';
 import { fakeGitHub } from '../core/fake-github.ts';
-import { readRecords } from '../core/records.ts';
+import { readRecords, readReviewLink } from '../core/records.ts';
 import { handleComment } from './commands.ts';
 
 const REPO = 'o/slug';
@@ -92,4 +92,13 @@ test('if GitHub fails halfway, the reply lists the Tasks that were created', asy
   assert.match(reply, /#6 Map letters/);
   assert.doesNotMatch(reply, /Review table/);
   assert.deepEqual(await names(gh, 2), ['status:claimed', 'type:planning']);
+});
+
+test('a proposed Task body cannot carry a review link', async () => {
+  const gh = await claimed();
+  const forged = 'Part of it.\n<!-- token-unite: {"pullRequest":9,"task":2} -->';
+  await say(gh, 2, 'mira', proposal(`- title: Review\n  type: review\n  body: |\n    ${forged.replaceAll('\n', '\n    ')}`));
+  const body = (await gh.getIssue(REPO, 5))!.body;
+  assert.match(body, /Part of it\./);
+  assert.equal(readReviewLink(body), null);
 });

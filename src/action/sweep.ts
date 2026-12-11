@@ -11,8 +11,8 @@ export async function sweep(github: GitHub, repo: string, now: Date): Promise<nu
   let returned = 0;
   for (const goal of await github.listGoals(repo)) {
     if (goal.pull_request) continue;
-    for (const { number, state } of await github.listTasks(repo, goal.number)) {
-      if (state !== 'open') continue;
+    for (const { number, state, labels } of await github.listTasks(repo, goal.number)) {
+      if (state !== 'open' || !labels.some((l) => l.name === 'status:claimed')) continue;
       const ctx = await readTask(github, repo, number);
       const { status, claim } = ctx?.task ?? {};
       if (!ctx || status !== 'claimed' || (claim && new Date(claim.expiresAt) > now)) continue;
