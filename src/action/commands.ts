@@ -3,13 +3,13 @@ import type { GitHub } from '../core/github.ts';
 import { MANIFEST_PATH, parseManifest, type Manifest } from '../core/manifest.ts';
 import { CLAIM_HOURS } from '../core/model.ts';
 import { readTask, setStatus, type TaskContext } from '../core/project.ts';
-import { writeRecord, type RefusalReason, type TaskRecord } from '../core/records.ts';
+import { submissionOf, writeRecord, type RefusalReason, type TaskRecord } from '../core/records.ts';
 
 export type CommandName = keyof typeof HANDLERS;
 export interface Command { name: CommandName; argument: string; payload: string }
-export interface CommentEvent { repo: string; issue: number; onPullRequest: boolean; author: string; body: string }
+export interface CommentEvent { repo: string; issue: number; onPullRequest: boolean; author: string; body: string; commentUrl: string }
 export interface CommandContext extends TaskContext {
-  github: GitHub; repo: string; now: Date; author: string; command: Command; manifest: Manifest; isMaintainer: boolean;
+  github: GitHub; repo: string; now: Date; author: string; commentUrl: string; command: Command; manifest: Manifest; isMaintainer: boolean;
 }
 export interface Outcome { text: string; record: TaskRecord }
 export type Handler = (ctx: CommandContext) => Promise<Outcome>; // applies its own effects
@@ -30,7 +30,7 @@ export async function handleComment(github: GitHub, event: CommentEvent, now: Da
   const task = manifest && (await readTask(github, event.repo, event.issue));
   if (!manifest || !task) return;
   const ctx: CommandContext = {
-    ...task, github, repo: event.repo, now, author: event.author, command, manifest,
+    ...task, github, repo: event.repo, now, author: event.author, commentUrl: event.commentUrl, command, manifest,
     isMaintainer: await github.canWrite(event.repo, event.author),
   };
   // done is final: the Task is closed, so no command changes it.
@@ -83,5 +83,57 @@ const release: Handler = async (ctx) => {
   };
 };
 
-// Only these two commands exist so far; any other name is ignored without a reply.
-export const HANDLERS = { claim, release };
+const submit: Handler = async (ctx) => {
+  const { status, claim, type } = ctx.task;
+  if (status !== 'claimed' || claim?.by.toLowerCase() !== ctx.author.toLowerCase())
+    return refuse(ctx, 'not_holder', 'Not submitted. Only the Contributor who holds the Claim can submit.');
+  if (type === 'planning') return refuse(ctx, 'wrong_type', 'Not submitted. A planning Task is delivered with /propose, not /submit.');
+  // Pull requests are submitted for implement and review Tasks by a later ticket.
+  if (type !== 'research') return refuse(ctx, 'wrong_type', `Not submitted. /submit does not carry out ${type} Tasks yet.`);
+  if (!ctx.command.payload.trim())
+    return refuse(ctx, 'missing_reason', 'Not submitted. Write the document in the comment, under the /submit line, and send /submit again.');
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'submitted');
+  return {
+    text: `Submitted by @${ctx.author}. This Task now waits for the Maintainer's /accept or /reject.`,
+    record: record(ctx, 'submitted', { link: ctx.commentUrl }),
+  };
+};
+
+/** Refuses unless the author is the Maintainer and the Task has the status `from`. */
+const refuseMaintainer = (ctx: CommandContext, verb: string, from: string): Outcome | null =>
+  !ctx.isMaintainer
+    ? refuse(ctx, 'not_maintainer', `Not ${verb}. Only the Maintainer can ${ctx.command.name} ${ctx.command.name === 'ready' ? 'a Task' : 'a Submission'}.`)
+    : ctx.task.status !== from
+      ? refuse(ctx, 'not_ready', `Not ${verb}. This Task is ${ctx.task.status}, and only a ${from} Task can be ${verb}.`)
+      : null;
+
+const ready: Handler = async (ctx) => {
+  const refused = refuseMaintainer(ctx, 'approved', 'proposed');
+  if (refused) return refused;
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'ready');
+  return { text: `Approved by @${ctx.author}. This Task is ready, open to Claims.`, record: record(ctx, 'readied') };
+};
+
+const accept: Handler = async (ctx) => {
+  const refused = refuseMaintainer(ctx, 'accepted', 'submitted');
+  if (refused) return refused;
+  await ctx.github.removeLabel(ctx.repo, ctx.issue.number, 'status:submitted');
+  await ctx.github.closeIssue(ctx.repo, ctx.issue.number, 'completed');
+  return { text: `Accepted by @${ctx.author}. This Task is done.`, record: record(ctx, 'accepted') };
+};
+
+const reject: Handler = async (ctx) => {
+  const refused = refuseMaintainer(ctx, 'rejected', 'submitted');
+  if (refused) return refused;
+  const reason = ctx.command.argument;
+  if (!reason) return refuse(ctx, 'missing_reason', 'Not rejected. Give the reason after /reject, for the next Contributor.');
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'ready');
+  const priorWork = submissionOf(ctx.records);
+  return {
+    text: `Rejected by @${ctx.author}: "${reason}"\nThis Task is ready again.${priorWork ? ` Prior work: ${priorWork}` : ''}`,
+    record: record(ctx, 'rejected', { reason, ...(priorWork ? { priorWork } : {}) }),
+  };
+};
+
+// Any other command name is ignored without a reply.
+export const HANDLERS = { claim, release, submit, ready, accept, reject };

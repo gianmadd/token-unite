@@ -5,10 +5,10 @@ import { readRecords, type TaskRecord } from './records.ts';
 
 export interface TaskContext { issue: Issue; task: Task; goal: Issue; records: TaskRecord[] }
 
-/** A Task with its details; only a ready or claimed Task needs its comments and blockers read. */
+/** A Task with its details; only a ready, claimed or submitted Task needs its comments and blockers read. */
 async function readIssue(github: GitHub, repo: string, issue: Issue): Promise<{ task: Task; records: TaskRecord[] } | null> {
   const bare = taskFrom(issue, [], []);
-  if (!bare || (bare.status !== 'ready' && bare.status !== 'claimed')) return bare && { task: bare, records: [] };
+  if (!bare || (!['ready', 'claimed', 'submitted'].includes(bare.status))) return bare && { task: bare, records: [] };
   const [comments, blockedBy] = await Promise.all([github.listComments(repo, issue.number), github.listOpenBlockers(repo, issue.number)]);
   const records = readRecords(comments);
   return { task: taskFrom(issue, records, blockedBy)!, records };

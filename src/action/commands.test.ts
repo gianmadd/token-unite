@@ -26,7 +26,7 @@ function project() {
   return gh;
 }
 const say = (gh: ReturnType<typeof fakeGitHub>, issue: number, author: string, body = '/claim', at = NOW) =>
-  handleComment(gh, { repo: REPO, issue, onPullRequest: false, author, body }, at);
+  handleComment(gh, { repo: REPO, issue, onPullRequest: false, author, body, commentUrl: `https://github.com/${REPO}/issues/${issue}#c-${author}` }, at);
 const statuses = async (gh: ReturnType<typeof fakeGitHub>, n: number) =>
   (await gh.getIssue(REPO, n))!.labels.map((l) => l.name).filter((l) => l.startsWith('status:'));
 const replies = async (gh: ReturnType<typeof fakeGitHub>, n: number) =>
@@ -37,7 +37,7 @@ test('parseCommand reads the first line only, case-insensitively; unknown names 
   assert.deepEqual(parseCommand('/CLAIM'), { name: 'claim', argument: '', payload: '' });
   assert.deepEqual(parseCommand('/release  https://x/1 \nmore'), { name: 'release', argument: 'https://x/1', payload: 'more' });
   assert.equal(parseCommand('please /claim'), null);
-  assert.equal(parseCommand('/submit https://x/1'), null); // later ticket
+  assert.equal(parseCommand('/frobnicate'), null);
   assert.equal(parseCommand('/toString'), null);
 });
 
@@ -168,10 +168,9 @@ test('one reply per command; none for non-commands, pull requests, non-Tasks, un
   const gh = project();
   await say(gh, 2, 'mira', 'thanks, I will /claim it later');
   await say(gh, 2, 'mira', '/frobnicate');
-  await say(gh, 2, 'mira', '/submit https://x/1');
   await say(gh, 6, 'mira');
   await say(gh, 99, 'mira');
-  await handleComment(gh, { repo: REPO, issue: 2, onPullRequest: true, author: 'mira', body: '/claim' }, NOW);
+  await handleComment(gh, { repo: REPO, issue: 2, onPullRequest: true, author: 'mira', body: '/claim', commentUrl: '' }, NOW);
   for (const n of [2, 6]) assert.equal((await replies(gh, n)).length, 0);
   assert.deepEqual(await statuses(gh, 2), ['status:ready']);
   await say(gh, 2, 'mira');
@@ -204,4 +203,102 @@ test('the entry point handles a created comment and ignores an edit', async () =
   await run('created', '/claim');
   assert.deepEqual(await statuses(gh, 2), ['status:claimed']);
   assert.equal((await replies(gh, 2)).length, 1);
+});
+
+/** A research Task #9 and a planning Task #10, both ready, next to project()'s. */
+function research() {
+  const gh = project();
+  gh.addIssue(REPO, { number: 9, labels: labels('type:research', 'status:ready') }, 1);
+  gh.addIssue(REPO, { number: 10, labels: labels('type:planning', 'status:ready') }, 1);
+  gh.grantWrite(REPO, 'gianmadd');
+  return gh;
+}
+
+test('/submit on a research Task: the holder delivers the document in the comment', async () => {
+  const gh = research();
+  await say(gh, 9, 'mira');
+  await say(gh, 9, 'mira', '/submit\nThe table has 12 gaps.');
+  assert.deepEqual(await statuses(gh, 9), ['status:submitted']);
+  assert.match((await replies(gh, 9)).at(-1)!.body, /^Submitted by @mira\./);
+  assert.deepEqual(await lastRecord(gh, 9), { v: 1, event: 'submitted', by: 'mira', at: NOW.toISOString(), link: 'https://github.com/o/slug/issues/9#c-mira' });
+});
+
+test('/submit is refused without a document, from anyone else, and on a planning Task', async () => {
+  const gh = research();
+  await say(gh, 9, 'mira');
+  const cases: [number, string, string, string][] = [
+    [9, 'mira', '/submit\n  \n', 'missing_reason'],
+    [9, 'eve', '/submit\ntext', 'not_holder'],
+    [10, 'mira', '/submit\ntext', 'wrong_type'],
+  ];
+  await say(gh, 10, 'mira');
+  for (const [n, who, body, reason] of cases) {
+    const before = JSON.stringify(await gh.getIssue(REPO, n));
+    await say(gh, n, who, body);
+    assert.equal(JSON.stringify(await gh.getIssue(REPO, n)), before);
+    assert.equal((await lastRecord(gh, n)).reason, reason);
+  }
+  assert.match((await replies(gh, 10)).at(-1)!.body, /\/propose/);
+});
+
+test('/ready by the Maintainer approves a proposed Task; any other status is refused', async () => {
+  const gh = research();
+  await say(gh, 3, 'gianmadd', '/ready');
+  assert.deepEqual(await statuses(gh, 3), ['status:ready']);
+  assert.equal((await lastRecord(gh, 3)).event, 'readied');
+  await say(gh, 3, 'gianmadd', '/ready');
+  assert.deepEqual([(await lastRecord(gh, 3)).event, (await lastRecord(gh, 3)).reason], ['refused', 'not_ready']);
+});
+
+test('/accept makes a submitted research Task done; /reject makes it ready with the Submission as Prior work', async () => {
+  const gh = research();
+  gh.addIssue(REPO, { number: 11, labels: labels('type:research', 'status:ready') }, 1);
+  for (const n of [9, 11]) { await say(gh, n, 'mira'); await say(gh, n, 'mira', '/submit\nA document.'); }
+  await say(gh, 9, 'gianmadd', '/accept');
+  const done = (await gh.getIssue(REPO, 9))!;
+  assert.deepEqual([done.state, done.state_reason], ['closed', 'completed']);
+  assert.deepEqual(await statuses(gh, 9), []);
+  assert.equal((await lastRecord(gh, 9)).event, 'accepted');
+
+  await say(gh, 11, 'gianmadd', '/reject Too thin.');
+  assert.deepEqual(await statuses(gh, 11), ['status:ready']);
+  assert.match((await replies(gh, 11)).at(-1)!.body, /Rejected by @gianmadd: "Too thin\."\nThis Task is ready again\. Prior work: https:\/\/github.com\/o\/slug\/issues\/11#c-mira/);
+  const task = (await buildSnapshot(gh, NOW)).projects[0].goals[0].tasks.find((t) => t.number === 11)!;
+  assert.equal(task.priorWork, 'https://github.com/o/slug/issues/11#c-mira');
+  await say(gh, 11, 'ada');
+  assert.match((await replies(gh, 11)).at(-1)!.body, /Prior work: https:\/\/github.com\/o\/slug\/issues\/11#c-mira/);
+});
+
+test('/reject without a reason is refused; /ready, /accept and /reject from a non-Maintainer change nothing', async () => {
+  const gh = research();
+  await say(gh, 9, 'mira'); await say(gh, 9, 'mira', '/submit\ndoc');
+  const cases: [number, string, string, string][] = [
+    [9, 'gianmadd', '/reject', 'missing_reason'],
+    [9, 'mira', '/accept', 'not_maintainer'],
+    [9, 'mira', '/reject no', 'not_maintainer'],
+    [3, 'mira', '/ready', 'not_maintainer'],
+  ];
+  for (const [n, who, body, reason] of cases) {
+    const before = JSON.stringify(await gh.getIssue(REPO, n));
+    await say(gh, n, who, body);
+    assert.equal(JSON.stringify(await gh.getIssue(REPO, n)), before);
+    assert.equal((await lastRecord(gh, n)).reason, reason);
+  }
+  assert.match((await replies(gh, 9)).at(-2)!.body, /Only the Maintainer can accept/);
+});
+
+test('/accept and /reject on a Task that is not submitted are refused; a hand-set ready label can be claimed; done is final', async () => {
+  const gh = research();
+  await say(gh, 2, 'gianmadd', '/accept');
+  await say(gh, 2, 'gianmadd', '/reject why');
+  assert.deepEqual(await statuses(gh, 2), ['status:ready']);
+  assert.equal((await lastRecord(gh, 2)).reason, 'not_ready');
+  await say(gh, 3, 'mira'); // proposed: refused
+  gh.addIssue(REPO, { number: 3, labels: labels('type:implement', 'status:ready') }, 1); // label changed by hand
+  await say(gh, 3, 'mira');
+  assert.deepEqual(await statuses(gh, 3), ['status:claimed']);
+  for (const cmd of ['/ready', '/accept', '/reject x', '/submit\ndoc']) {
+    await say(gh, 5, 'gianmadd', cmd);
+    assert.deepEqual([(await gh.getIssue(REPO, 5))!.state, (await lastRecord(gh, 5)).reason], ['closed', 'done']);
+  }
 });
