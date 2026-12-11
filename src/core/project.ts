@@ -41,3 +41,7 @@ export async function setStatus(github: GitHub, repo: string, issue: Issue, stat
   for (const name of names.filter((n) => n.startsWith('status:') && n !== wanted)) await github.removeLabel(repo, issue.number, name);
   if (!names.includes(wanted)) await github.addLabel(repo, issue.number, wanted);
 }
+
+/** Implement Tasks that are claimed or submitted. */
+export const inFlight = (goals: Goal[]): number =>
+  goals.flatMap((g) => g.tasks).filter((t) => t.type === 'implement' && (t.status === 'claimed' || t.status === 'submitted')).length;
