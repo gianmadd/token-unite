@@ -1,4 +1,5 @@
 // Domain model (see GLOSSARY.md) and how it is read from GitHub issues.
+import type { Issue } from './github.ts';
 
 export const TASK_TYPES = ['planning', 'research', 'implement', 'review'] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
@@ -36,25 +37,14 @@ export interface Snapshot {
   projects: Project[];
 }
 
-/** The fields of a GitHub issue we read. */
-export interface Issue {
-  number: number;
-  title: string;
-  html_url: string;
-  state: 'open' | 'closed';
-  state_reason?: string | null;
-  labels: { name: string }[];
-  assignees?: { login: string }[];
-}
-
 export const GOAL_LABEL = 'goal';
 
 /** Reads a Task from an issue; null when the issue is not a valid Task. */
 export function taskFrom(issue: Issue): Task | null {
   const names = issue.labels.map((l) => l.name);
   const type = labelValue(names, 'type:', TASK_TYPES);
-  // No single Task type, or closed without being done: not on the board.
-  if (!type || issue.state_reason === 'not_planned') return null;
+  // A pull request, no single Task type, or closed without being done: not on the board.
+  if (issue.pull_request || !type || issue.state_reason === 'not_planned') return null;
   // A missing or ambiguous status reads as proposed, so it is never open to Claims by mistake.
   const status = issue.state === 'closed' ? 'done' : (labelValue(names, 'status:', TASK_STATUSES) ?? 'proposed');
   return {

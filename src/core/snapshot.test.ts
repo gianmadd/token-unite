@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeGitHub } from './fake-github.ts';
+import { buildSnapshot } from './snapshot.ts';
+
+const repo = (name: string, description: string | null = null) => ({
+  full_name: name,
+  html_url: `https://github.com/${name}`,
+  description,
+  stargazers_count: 3,
+  owner: name.split('/')[0],
+});
+const NOW = new Date('2026-12-11T00:00:00Z');
+
+function sandbox() {
+  const gh = fakeGitHub();
+  gh.addRepo(repo('o/slug', 'From description'), { '.token-unite.yml': 'rules: Small.' });
+  const goal = gh.addIssue('o/slug', { number: 1, title: 'Ship', labels: [{ name: 'goal' }] });
+  gh.addIssue('o/slug', { number: 2, title: 'Strip', labels: [{ name: 'type:implement' }, { name: 'status:ready' }] }, goal.number);
+  return gh;
+}
+
+test('a Project with its Goals and Tasks', async () => {
+  const s = await buildSnapshot(sandbox(), NOW);
+  assert.equal(s.generatedAt, NOW.toISOString());
+  assert.equal(s.projects.length, 1);
+  const p = s.projects[0];
+  assert.equal(p.repo, 'o/slug');
+  assert.equal(p.pitch, 'From description');
+  assert.equal(p.stars, 3);
+  assert.equal(p.goals[0].title, 'Ship');
+  assert.deepEqual(p.goals[0].tasks.map((t) => [t.number, t.type, t.status]), [[2, 'implement', 'ready']]);
+});
+
+test('a repository without a readable manifest is not in the snapshot', async () => {
+  const gh = sandbox();
+  gh.addRepo(repo('o/bare'));
+  gh.addRepo(repo('o/broken'), { '.token-unite.yml': '{{{' });
+  assert.deepEqual((await buildSnapshot(gh, NOW)).projects.map((p) => p.repo), ['o/slug']);
+});
+
+test('a pull request labelled goal is not a Goal, and a pull request is never a Task', async () => {
+  const gh = sandbox();
+  gh.addIssue('o/slug', { number: 3, labels: [{ name: 'goal' }], pull_request: {} });
+  gh.addIssue('o/slug', { number: 4, labels: [{ name: 'type:review' }], pull_request: {} }, 1);
+  const goals = (await buildSnapshot(gh, NOW)).projects[0].goals;
+  assert.deepEqual(goals.map((g) => g.number), [1]);
+  assert.deepEqual(goals[0].tasks.map((t) => t.number), [2]);
+});

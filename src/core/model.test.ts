@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { taskFrom, goalFrom, type Issue } from './model.ts';
+import { taskFrom, goalFrom } from './model.ts';
+import type { Issue } from './github.ts';
 
 const issue = (labels: string[], extra: Partial<Issue> = {}): Issue => ({
+  id: 1006,
   number: 6,
+  body: '',
+  user: { login: 'o' },
   title: 'Strip diacritics',
   html_url: 'https://github.com/o/r/issues/6',
   state: 'open',
