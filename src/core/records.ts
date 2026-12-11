@@ -8,6 +8,8 @@ export type RefusalReason =
   | 'not_ready' | 'blocked' | 'already_claimed' | 'cap_reached' | 'own_pull_request' | 'not_holder' | 'not_maintainer'
   | 'wrong_type' | 'bad_link' | 'not_closing' | 'invalid_proposal' | 'missing_reason' | 'done';
 
+export interface ReviewLink { pullRequest: number; task: number }
+
 export interface TaskRecord {
   v: 1;
   event: RecordEvent;
@@ -56,3 +58,17 @@ export const priorWorkOf = (records: TaskRecord[]): string | null => latest(reco
 
 /** Where the Submission of a submitted Task is: the link of its latest submitted or proposed record. */
 export const submissionOf = (records: TaskRecord[]): string | null => latest(records, 'submitted', 'proposed')?.link ?? null;
+
+const REVIEW_MARKER = /<!-- token-unite: (\{"pullRequest":\d+,"task":\d+\}) -->/;
+
+/** The review Task's body: which pull request it reviews and which implement Task it belongs to. */
+export const writeReviewLink = (body: string, { pullRequest, task }: ReviewLink): string =>
+  `${body}\n<!-- token-unite: ${JSON.stringify({ pullRequest, task })} -->`;
+
+/** The marker the Action wrote; for a Task written by hand, the first pull request its text refers to (task 0: none). */
+export function readReviewLink(body: string): ReviewLink | null {
+  const marked = REVIEW_MARKER.exec(body);
+  if (marked) return JSON.parse(marked[1]);
+  const first = /(?:\/pull\/|#)(\d+)/.exec(body);
+  return first ? { pullRequest: Number(first[1]), task: 0 } : null;
+}
