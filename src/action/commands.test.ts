@@ -77,6 +77,31 @@ test('a Blocked Task cannot be claimed', async () => {
   assert.match((await replies(gh, 2))[0].body, /Blocked: it waits for #3/);
 });
 
+test('a refusal names every open blocker, and the same /claim is accepted once all are done', async () => {
+  const gh = project();
+  gh.block(REPO, 2, 3);
+  gh.block(REPO, 2, 4);
+  gh.block(REPO, 2, 5); // already done: not named
+  await say(gh, 2, 'mira');
+  assert.match((await replies(gh, 2))[0].body, /waits for #3, #4,/);
+  assert.doesNotMatch((await replies(gh, 2))[0].body, /#5/);
+  await gh.closeIssue(REPO, 3, 'completed');
+  await say(gh, 2, 'mira');
+  assert.match((await replies(gh, 2))[1].body, /waits for #4,/);
+  await gh.closeIssue(REPO, 4, 'completed');
+  await say(gh, 2, 'mira');
+  assert.deepEqual(await statuses(gh, 2), ['status:claimed']);
+  assert.equal((await lastRecord(gh, 2)).event, 'claimed');
+});
+
+test('a dependency added by hand on GitHub is honoured', async () => {
+  const gh = project();
+  await gh.addBlocker(REPO, 2, (await gh.getIssue(REPO, 3))!);
+  await say(gh, 2, 'mira');
+  assert.deepEqual(await statuses(gh, 2), ['status:ready']);
+  assert.equal((await lastRecord(gh, 2)).reason, 'blocked');
+});
+
 test('/release by the holder makes the Task ready; anyone else is refused', async () => {
   const gh = project();
   await say(gh, 2, 'mira');

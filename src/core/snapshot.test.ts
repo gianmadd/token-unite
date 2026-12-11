@@ -51,3 +51,14 @@ test('a pull request labelled goal is not a Goal, and a pull request is never a 
   assert.deepEqual(goals.map((g) => g.number), [1]);
   assert.deepEqual(goals[0].tasks.map((t) => t.number), [2]);
 });
+
+test('a Task lists only its open blockers', async () => {
+  const gh = sandbox();
+  gh.addIssue('o/slug', { number: 3, labels: [{ name: 'type:research' }, { name: 'status:ready' }] }, 1);
+  gh.addIssue('o/slug', { number: 4, state: 'closed', labels: [{ name: 'type:research' }, { name: 'status:done' }] }, 1);
+  gh.block('o/slug', 2, 3);
+  gh.block('o/slug', 2, 4);
+  const tasks = (await buildSnapshot(gh, NOW)).projects[0].goals[0].tasks;
+  assert.deepEqual(tasks.find((t) => t.number === 2)!.blockedBy, [3]);
+  assert.deepEqual(tasks.find((t) => t.number === 3)!.blockedBy, []);
+});
