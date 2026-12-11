@@ -1,3 +1,0 @@
-# The Contributor's client is a CLI that runs the agent in a container
-
-Contributors work Tasks through a CLI that clones the Project into a throwaway container with a network allowlist and runs the agent there unattended; GitHub credentials never enter the container, and the CLI delivers the Submission from the host only after the Contributor approves it. We chose this over an agent skill or plugin, the lighter path similar projects take, because a skill runs in an agent already loose on the Contributor's machine and cannot guarantee isolation from a stranger's repository. The Claude subscription token does enter the container, so a malicious Project can at worst misuse it until it is revoked.
