@@ -167,3 +167,7 @@ Needs Node 24 and `npm ci`.
 | `npm run dev` | Starts the site on live data: it rebuilds the snapshot from GitHub every 5 minutes. Needs `GITHUB_TOKEN`, or a logged-in `gh`. |
 | `npm run snapshot` | Writes `public/snapshot.json` from GitHub: every repository with the `token-unite` topic and a manifest. Same token. |
 | `npm run build` | Writes the snapshot, then builds the site. |
+
+## License
+
+[MIT](LICENSE).
