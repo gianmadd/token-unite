@@ -111,7 +111,7 @@ const propose: Handler = async (ctx) => {
 
   const created: { issue: Issue; waitsFor: number[] }[] = [];
   const line = (c: (typeof created)[number], i: number) =>
-    `#${c.issue.number} ${c.issue.title} · ${proposal.tasks[i].type}${c.waitsFor.length ? ` · waits for ${c.waitsFor.map((n) => `#${n}`).join(', ')}` : ''}`;
+    `#${c.issue.number} ${c.issue.title} · ${proposal.tasks[i].type}${c.waitsFor.length ? ` · waits for ${[...c.waitsFor].sort((a, b) => a - b).map((n) => `#${n}`).join(', ')}` : ''}`;
   try {
     for (const t of proposal.tasks) {
       const issue = await ctx.github.createIssue(ctx.repo, { title: t.title, body: t.body, labels: [`type:${t.type}`, 'status:proposed'] });
