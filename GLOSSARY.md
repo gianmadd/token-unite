@@ -33,8 +33,12 @@ The kind of a Task, which decides what its Submission is: `planning` (new Tasks)
 _Avoid_: category, kind
 
 **Task status**:
-Where a Task stands: `proposed` (suggested, not yet approved), `ready` (approved by the Maintainer, open to Claims), `claimed`, `submitted`, `done`. Only the Maintainer moves a Task from `proposed` to `ready`.
+Where a Task stands: `proposed` (suggested, not yet approved), `ready` (approved by the Maintainer, open to Claims), `claimed`, `submitted`, `done`. Only the Maintainer moves a Task from `proposed` to `ready`, accepts a Submission, or rejects it, which returns the Task to `ready`.
 _Avoid_: state, stage
+
+**Blocked**:
+Said of a Task that depends on another Task that is not yet `done`. A blocked Task cannot be claimed, whatever its status.
+_Avoid_: waiting, on hold
 
 **Claim**:
 A Contributor's exclusive, time-limited hold on a Task.
@@ -43,3 +47,7 @@ _Avoid_: lock, assignment, reservation
 **Submission**:
 What a Contributor delivers for a claimed Task.
 _Avoid_: deliverable, output, result
+
+**Prior work**:
+What an earlier Contributor published for a Task that has returned to `ready`, after a rejected Submission or an expired Claim. The next Contributor starts from it instead of from scratch.
+_Avoid_: leftover, draft, WIP
