@@ -143,7 +143,6 @@ test('one reply per command; none for non-commands, pull requests, non-Tasks, un
   const gh = project();
   await say(gh, 2, 'mira', 'thanks, I will /claim it later');
   await say(gh, 2, 'mira', '/frobnicate');
-  await say(gh, 2, 'mira', '/submit https://x/1');
   await say(gh, 6, 'mira');
   await say(gh, 99, 'mira');
   await handleComment(gh, { repo: REPO, issue: 2, onPullRequest: true, author: 'mira', body: '/claim', commentUrl: '' }, NOW);

@@ -108,7 +108,7 @@ const refuseMaintainer = (ctx: CommandContext, verb: string, from: string): Outc
       : null;
 
 const ready: Handler = async (ctx) => {
-  const refused = refuseMaintainer(ctx, 'readied', 'proposed');
+  const refused = refuseMaintainer(ctx, 'approved', 'proposed');
   if (refused) return refused;
   await setStatus(ctx.github, ctx.repo, ctx.issue, 'ready');
   return { text: `Approved by @${ctx.author}. This Task is ready, open to Claims.`, record: record(ctx, 'readied') };

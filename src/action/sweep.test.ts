@@ -26,7 +26,7 @@ function project(files: Record<string, string> = { '.token-unite.yml': 'rules: x
   return gh;
 }
 const claim = (gh: ReturnType<typeof fakeGitHub>, n: number, by: string, at: Date) =>
-  handleComment(gh, { repo: REPO, issue: n, onPullRequest: false, author: by, body: '/claim' }, at);
+  handleComment(gh, { repo: REPO, issue: n, onPullRequest: false, author: by, body: '/claim', commentUrl: '' }, at);
 const tasks = async (gh: ReturnType<typeof fakeGitHub>) => (await readGoals(gh, REPO)).flatMap((g) => g.tasks);
 
 test('invariant: after a sweep, no Claim is past its expiry', async () => {
