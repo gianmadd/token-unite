@@ -1,6 +1,14 @@
 # token-unite
 
-People spend the AI subscription capacity they would otherwise waste on open source projects that asked for help, each with their own agent on their own machine.
+Give the AI capacity you don't use to open source projects that asked for help: your agent works their Tasks, on your machine.
+
+## Why
+
+Open source has run on people who can give their skills: they write the code, the docs, the reviews. Coding agents add a second thing worth giving: compute. Many people pay for an AI subscription and leave part of it unused every month, while many projects cannot afford one, or not enough of one.
+
+token-unite connects the two. A Maintainer breaks the work into Tasks an agent can take on. A Contributor claims one and spends their spare capacity on it, with their own agent. Open source widens from people with the skills to contribute to people with compute to offer.
+
+Skill still counts: the Contributor steers the agent and checks what it delivers, and the Maintainer judges every Submission before it lands.
 
 ## How it works
 
