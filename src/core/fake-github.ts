@@ -9,6 +9,8 @@ export interface FakeGitHub extends GitHub {
   block(repo: string, number: number, blocker: number): void;
   grantWrite(repo: string, login: string): void;
   labels(repo: string): Label[];
+  /** Makes createIssue throw once `count` more issues have been created. */
+  failCreateIssueAfter(count: number): void;
 }
 
 interface Store {
@@ -26,6 +28,7 @@ interface Store {
 export function fakeGitHub(): FakeGitHub {
   const stores = new Map<string, Store>();
   let nextId = 1000;
+  let creationsLeft = Infinity;
   const store = (repo: string) => {
     const s = stores.get(repo);
     if (!s) throw new Error(`fake: unknown repo ${repo}`);
@@ -72,6 +75,7 @@ export function fakeGitHub(): FakeGitHub {
     },
     grantWrite: (repo, login) => void store(repo).writers.add(login),
     labels: (repo) => [...store(repo).labels.values()],
+    failCreateIssueAfter: (count) => void (creationsLeft = count),
 
     searchRepos: async () => [...stores.values()].map((s) => s.repo),
     readFile: async (repo, path) => store(repo).files[path] ?? null,
@@ -106,6 +110,7 @@ export function fakeGitHub(): FakeGitHub {
       s.comments.set(n, [...(s.comments.get(n) ?? []), { body, user: { login: ACTION_LOGIN }, created_at: new Date().toISOString() }]);
     },
     createIssue: async (repo, { title, body, labels }) => {
+      if (creationsLeft-- <= 0) throw new Error('fake: createIssue failed on demand');
       const s = store(repo);
       const number = Math.max(0, ...s.issues.keys(), ...s.pullRequests.keys()) + 1;
       return addIssue(repo, { number, title, body, labels: labels.map((name) => ({ name })), user: { login: ACTION_LOGIN } });

@@ -1,8 +1,9 @@
 // Comment commands: parse, check, carry out, reply once.
-import type { GitHub } from '../core/github.ts';
+import type { GitHub, Issue } from '../core/github.ts';
 import { MANIFEST_PATH, parseManifest, type Manifest } from '../core/manifest.ts';
 import { CLAIM_HOURS } from '../core/model.ts';
-import { readTask, setStatus, type TaskContext } from '../core/project.ts';
+import { parseProposal } from './proposal.ts';
+import { readGoals, readTask, setStatus, type TaskContext } from '../core/project.ts';
 import { submissionOf, writeRecord, type RefusalReason, type TaskRecord } from '../core/records.ts';
 
 export type CommandName = keyof typeof HANDLERS;
@@ -99,6 +100,49 @@ const submit: Handler = async (ctx) => {
   };
 };
 
+const propose: Handler = async (ctx) => {
+  const { status, claim, type } = ctx.task;
+  if (status !== 'claimed' || claim?.by.toLowerCase() !== ctx.author.toLowerCase())
+    return refuse(ctx, 'not_holder', 'Not proposed. Only the Contributor who holds the Claim can propose.');
+  if (type !== 'planning') return refuse(ctx, 'wrong_type', `Not proposed. /propose delivers a planning Task; this one is ${type}.`);
+  const open = (await readGoals(ctx.github, ctx.repo)).flatMap((g) => g.tasks).filter((t) => t.status !== 'done').map((t) => t.number);
+  const proposal = parseProposal(ctx.command.payload, open);
+  if (!proposal.ok) return refuse(ctx, 'invalid_proposal', `Nothing was created. ${proposal.problem} Fix it and send /propose again.`);
+
+  const created: { issue: Issue; waitsFor: number[] }[] = [];
+  const line = (c: (typeof created)[number], i: number) =>
+    `#${c.issue.number} ${c.issue.title} · ${proposal.tasks[i].type}${c.waitsFor.length ? ` · waits for ${c.waitsFor.map((n) => `#${n}`).join(', ')}` : ''}`;
+  try {
+    for (const t of proposal.tasks) {
+      const issue = await ctx.github.createIssue(ctx.repo, { title: t.title, body: t.body, labels: [`type:${t.type}`, 'status:proposed'] });
+      await ctx.github.addSubIssue(ctx.repo, ctx.goal.number, issue);
+      created.push({ issue, waitsFor: [] });
+    }
+    // Dependencies come last: a Task can depend on one listed after it.
+    for (const [i, t] of proposal.tasks.entries())
+      for (const d of t.dependsOn) {
+        const blocker = d.startsWith('#')
+          ? await ctx.github.getIssue(ctx.repo, Number(d.slice(1)))
+          : created[proposal.tasks.findIndex((x) => x.id === d)].issue;
+        if (!blocker) throw new Error(`no issue ${d}`);
+        await ctx.github.addBlocker(ctx.repo, created[i].issue.number, blocker);
+        created[i].waitsFor.push(blocker.number);
+      }
+  } catch {
+    const text = [
+      `GitHub failed after ${created.length} of ${proposal.tasks.length} Tasks were created. Created, and still proposed${created.length ? ':' : ' (none).'}`,
+      ...created.map(line), 'Their dependencies may be incomplete. Ask the Maintainer to check them. This Task stays claimed.',
+    ];
+    return { text: text.join('\n'), record: record(ctx, 'proposed', { tasks: created.map((c) => c.issue.number) }) };
+  }
+  await setStatus(ctx.github, ctx.repo, ctx.issue, 'submitted');
+  return {
+    text: [`${created.length} Task${created.length === 1 ? '' : 's'} proposed in Goal #${ctx.goal.number}:`, ...created.map(line),
+      "They wait for the Maintainer's /ready. This Task is now submitted."].join('\n'),
+    record: record(ctx, 'proposed', { tasks: created.map((c) => c.issue.number), link: ctx.commentUrl }),
+  };
+};
+
 /** Refuses unless the author is the Maintainer and the Task has the status `from`. */
 const refuseMaintainer = (ctx: CommandContext, verb: string, from: string): Outcome | null =>
   !ctx.isMaintainer
@@ -136,4 +180,4 @@ const reject: Handler = async (ctx) => {
 };
 
 // Any other command name is ignored without a reply.
-export const HANDLERS = { claim, release, submit, ready, accept, reject };
+export const HANDLERS = { claim, release, submit, propose, ready, accept, reject };
