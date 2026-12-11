@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · Project</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F3F0}
+a{color:#111111}a:hover{color:#B83C0B}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #F3F3F0; color: #111111; font-family: Inter, system-ui, sans-serif; font-size: 15px">
+  <div style="max-width: 1180px; margin: 0 auto; padding: 0 40px 72px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 22px 0; border-bottom: 2px solid #111111">
+      <a href="C-Home.dc.html" style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; text-decoration: none">token—unite</a>
+      <nav style="display: flex; gap: 28px; font-size: 14px; font-weight: 500">
+        <a href="C-Home.dc.html" style="text-decoration: none; border-bottom: 2px solid #E5531A; padding-bottom: 2px">Projects</a>
+        <a href="#" style="text-decoration: none">How it works</a>
+        <a href="#" style="text-decoration: none">Join as Maintainer</a>
+      </nav>
+    </header>
+
+    <section style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; row-gap: 20px; padding: 48px 0 36px; border-bottom: 1px solid #111111">
+      <div style="grid-column: span 8; display: flex; flex-direction: column; gap: 14px">
+        <a href="C-Home.dc.html" style="font-size: 13px; text-decoration: none; color: #55554F">← All Projects</a>
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 56px; line-height: 1; font-weight: 700; letter-spacing: -0.03em">token-unite-sandbox</h1>
+        <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #44443F">A tiny slugify library, used as test data for token-unite.</p>
+      </div>
+      <dl style="grid-column: span 4; align-self: end; margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px">
+        <dt style="color: #55554F">Maintainer</dt><dd style="margin: 0; font-weight: 600">gianmadd</dd>
+        <dt style="color: #55554F">Open PR limit</dt><dd style="margin: 0; font-weight: 600">3</dd>
+        <dt style="color: #55554F">Source</dt><dd style="margin: 0"><a href="https://github.com/gianmadd/token-unite-sandbox" style="font-weight: 600">GitHub ↗</a></dd>
+      </dl>
+    </section>
+
+    <section aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 12px 40px; padding: 18px 0; border-bottom: 1px solid #C9C9C2">
+      <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 8px">Type</span>
+        <sc-for list="{{types}}" as="c" hint-placeholder-count="5">
+          <button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.style}}">{{c.label}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 8px">Status</span>
+        <sc-for list="{{statuses}}" as="c" hint-placeholder-count="6">
+          <button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.style}}">{{c.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <sc-for list="{{goals}}" as="g" hint-placeholder-count="2">
+      <section style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; padding: 40px 0; border-bottom: 1px solid #C9C9C2">
+        <div style="grid-column: span 4; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 14px; color: #B83C0B">Goal #{{g.n}}</span>
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -0.015em">{{g.title}}</h2>
+          <span style="font-size: 13px; color: #55554F">{{g.count}}</span>
+        </div>
+        <ol style="grid-column: span 8; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+          <sc-if value="{{g.empty}}" hint-placeholder-val="{{ false }}">
+            <li style="padding: 14px 0; color: #55554F">No Tasks match these filters.</li>
+          </sc-if>
+          <sc-for list="{{g.tasks}}" as="t" hint-placeholder-count="3">
+            <li style="display: grid; grid-template-columns: 48px minmax(0, 1fr) 96px 96px; gap: 16px; align-items: baseline; padding: 16px 0; border-top: 1px solid #DCDCD5">
+              <span style="font-family: 'Space Grotesk', sans-serif; color: #55554F">#{{t.n}}</span>
+              <span style="font-size: 17px; line-height: 1.4; font-weight: 500">{{t.title}}</span>
+              <span style="font-size: 13px; font-style: italic; color: #44443F">{{t.type}}</span>
+              <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: right; {{t.statusStyle}}">{{t.status}}</span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+const GOALS = [
+  { n: 2, title: 'Support accented text in slugify' },
+  { n: 3, title: 'Maintenance' },
+];
+const TASKS = [
+  { n: 4, goal: 2, title: 'Break down accented text support into implement Tasks', type: 'planning', status: 'ready' },
+  { n: 5, goal: 2, title: 'Compare ways to strip diacritics without a dependency', type: 'research', status: 'claimed' },
+  { n: 6, goal: 2, title: 'Strip diacritics before slugifying', type: 'implement', status: 'ready' },
+  { n: 7, goal: 2, title: 'Map ß, ø, æ and ł to plain letters', type: 'implement', status: 'proposed' },
+  { n: 8, goal: 3, title: 'Review #1: drop leading and trailing dashes', type: 'review', status: 'ready' },
+];
+const STATUS_STYLE = {
+  proposed: 'color: #55554F;',
+  ready: 'color: #B83C0B;',
+  claimed: 'color: #111111;',
+  submitted: 'color: #1F4FC7;',
+  done: 'color: #55554F; text-decoration: line-through;',
+};
+const CHIP = 'min-height: 36px; padding: 0 10px; background: transparent; border: 0; font-size: 14px; ';
+const ON = CHIP + 'color: #111111; font-weight: 600; text-decoration: underline; text-decoration-color: #E5531A; text-decoration-thickness: 3px; text-underline-offset: 6px;';
+const OFF = CHIP + 'color: #55554F;';
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const type = s.type || 'all';
+    const status = s.status || 'all';
+    const chips = (list, cur, key) => list.map((v) => ({
+      label: v, pressed: String(cur === v), style: cur === v ? ON : OFF,
+      pick: () => this.setState({ [key]: v }),
+    }));
+    const goals = GOALS.map((g) => {
+      const tasks = TASKS
+        .filter((t) => t.goal === g.n && (type === 'all' || t.type === type) && (status === 'all' || t.status === status))
+        .map((t) => ({ ...t, statusStyle: STATUS_STYLE[t.status] }));
+      return { ...g, tasks, empty: tasks.length === 0, count: tasks.length + (tasks.length === 1 ? ' Task' : ' Tasks') };
+    });
+    return {
+      types: chips(['all', 'planning', 'research', 'implement', 'review'], type, 'type'),
+      statuses: chips(['all', 'proposed', 'ready', 'claimed', 'submitted', 'done'], status, 'status'),
+      goals,
+    };
+  }
+}
+</script>
+</body>
+</html>
