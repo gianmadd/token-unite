@@ -71,8 +71,9 @@ export function ProjectPage(props: { project: Project; generatedAt: string; stal
       )}
       {orderGoals(p.goals).map((g) => {
         const shown = filterTasks(g.tasks, filters);
-        const open = g.tasks.filter((t) => t.status !== 'done').length;
-        const count = `${g.tasks.length} ${g.tasks.length === 1 ? 'Task' : 'Tasks'}`;
+        const done = g.tasks.filter((t) => t.status === 'done').length;
+        const open = g.tasks.length - done;
+        const count = g.tasks.length === 0 ? '0 Tasks' : `${done} of ${g.tasks.length} done`;
         const claimable = g.tasks.filter(isClaimable).length;
         return (
           <section key={g.number} className={g.open ? 'goal' : 'goal closed'}>
