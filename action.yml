@@ -1,0 +1,16 @@
+name: token-unite
+description: Carries out the token-unite comment commands on a Project's Tasks.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - run: npm ci --omit=dev
+      shell: bash
+      working-directory: ${{ github.action_path }}
+    - run: node src/action/main.ts
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}

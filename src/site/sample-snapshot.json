@@ -1,0 +1,309 @@
+{
+  "version": 2,
+  "generatedAt": "2026-12-11T20:41:00Z",
+  "projects": [
+    {
+      "repo": "gianmadd/token-unite-sandbox",
+      "url": "https://github.com/gianmadd/token-unite-sandbox",
+      "pitch": "A tiny slugify library, used as test data for token-unite.",
+      "stars": 0,
+      "maintainer": "gianmadd",
+      "rules": "Keep changes small. Every implement Task must leave npm test passing.",
+      "maxOpenPrs": 3,
+      "goals": [
+        {
+          "number": 2,
+          "title": "Support accented text in slugify",
+          "url": "https://github.com/gianmadd/token-unite-sandbox/issues/2",
+          "open": true,
+          "tasks": [
+            {
+              "number": 4,
+              "title": "Break down accented text support into implement Tasks",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/4",
+              "type": "planning",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 5,
+              "title": "Compare ways to strip diacritics without a dependency",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/5",
+              "type": "research",
+              "status": "claimed",
+              "claim": {
+                "by": "mira-dev",
+                "expiresAt": "2026-12-12T07:00:00Z"
+              },
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 6,
+              "title": "Strip diacritics before slugifying",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/6",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": "https://github.com/gianmadd/token-unite-sandbox/pull/11"
+            },
+            {
+              "number": 7,
+              "title": "Map ß, ø, æ and ł to plain letters",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/7",
+              "type": "implement",
+              "status": "proposed",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 9,
+              "title": "Add an option to keep the original casing",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/9",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [
+                6
+              ],
+              "priorWork": null
+            },
+            {
+              "number": 21,
+              "title": "Normalise every Unicode compatibility form before slugifying, including half-width katakana and ligatures such as ﬁ and ﬂ",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/21",
+              "type": "research",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 22,
+              "title": "Review #11: Supercalifragilisticexpialidocious_unbroken_identifier_that_never_stops_going_on_and_on",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/22",
+              "type": "review",
+              "status": "submitted",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "title": "Maintenance",
+          "url": "https://github.com/gianmadd/token-unite-sandbox/issues/3",
+          "open": true,
+          "tasks": [
+            {
+              "number": 8,
+              "title": "Review #1: drop leading and trailing dashes",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/8",
+              "type": "review",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        },
+        {
+          "number": 14,
+          "title": "Ship the first version",
+          "url": "https://github.com/gianmadd/token-unite-sandbox/issues/14",
+          "open": false,
+          "tasks": [
+            {
+              "number": 15,
+              "title": "Write the slugify function",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/15",
+              "type": "implement",
+              "status": "done",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 16,
+              "title": "Review #17: first version",
+              "url": "https://github.com/gianmadd/token-unite-sandbox/issues/16",
+              "type": "review",
+              "status": "done",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "harbourlabs/tidepool",
+      "url": "https://github.com/harbourlabs/tidepool",
+      "pitch": "Offline tide tables for small harbours.",
+      "stars": 41,
+      "maintainer": "harbourlabs",
+      "rules": null,
+      "maxOpenPrs": null,
+      "goals": [
+        {
+          "number": 1,
+          "title": "Predict tides from harmonic constants",
+          "url": "https://github.com/harbourlabs/tidepool/issues/1",
+          "open": true,
+          "tasks": [
+            {
+              "number": 2,
+              "title": "Implement constituent 2",
+              "url": "https://github.com/harbourlabs/tidepool/issues/2",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 3,
+              "title": "Implement constituent 3",
+              "url": "https://github.com/harbourlabs/tidepool/issues/3",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 4,
+              "title": "Implement constituent 4",
+              "url": "https://github.com/harbourlabs/tidepool/issues/4",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 5,
+              "title": "Implement constituent 5",
+              "url": "https://github.com/harbourlabs/tidepool/issues/5",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 6,
+              "title": "Implement constituent 6",
+              "url": "https://github.com/harbourlabs/tidepool/issues/6",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 7,
+              "title": "Implement constituent 7",
+              "url": "https://github.com/harbourlabs/tidepool/issues/7",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 8,
+              "title": "Document the data format",
+              "url": "https://github.com/harbourlabs/tidepool/issues/8",
+              "type": "research",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        },
+        {
+          "number": 9,
+          "title": "Package for offline use",
+          "url": "https://github.com/harbourlabs/tidepool/issues/9",
+          "open": true,
+          "tasks": [
+            {
+              "number": 10,
+              "title": "Bundle the port database",
+              "url": "https://github.com/harbourlabs/tidepool/issues/10",
+              "type": "implement",
+              "status": "proposed",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        },
+        {
+          "number": 11,
+          "title": "Maintenance",
+          "url": "https://github.com/harbourlabs/tidepool/issues/11",
+          "open": true,
+          "tasks": []
+        }
+      ]
+    },
+    {
+      "repo": "mossandfern/fieldnotes",
+      "url": "https://github.com/mossandfern/fieldnotes",
+      "pitch": "Plain-text notebook for botanists in the field.",
+      "stars": 12,
+      "maintainer": "mossandfern",
+      "rules": null,
+      "maxOpenPrs": null,
+      "goals": [
+        {
+          "number": 1,
+          "title": "Sync notes between devices",
+          "url": "https://github.com/mossandfern/fieldnotes/issues/1",
+          "open": true,
+          "tasks": [
+            {
+              "number": 2,
+              "title": "Merge edits made offline",
+              "url": "https://github.com/mossandfern/fieldnotes/issues/2",
+              "type": "implement",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            },
+            {
+              "number": 3,
+              "title": "Write the sync protocol",
+              "url": "https://github.com/mossandfern/fieldnotes/issues/3",
+              "type": "research",
+              "status": "ready",
+              "claim": null,
+              "blockedBy": [],
+              "priorWork": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "quietlabs/a-project-with-a-name-that-is-very-long-and-keeps-going-without-any-break-at-all",
+      "url": "https://github.com/quietlabs/a-project-with-a-name-that-is-very-long-and-keeps-going-without-any-break-at-all",
+      "pitch": "A pitch that also runs long, to prove it wraps inside its column instead of pushing the page sideways: a library that does one thing, carefully, for people who maintain it alone.",
+      "stars": 3,
+      "maintainer": "quietlabs",
+      "rules": null,
+      "maxOpenPrs": null,
+      "goals": []
+    }
+  ]
+}
