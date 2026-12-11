@@ -8,6 +8,7 @@ export interface FakeGitHub extends GitHub {
   addPullRequest(repo: string, pullRequest: PullRequest): void;
   block(repo: string, number: number, blocker: number): void;
   grantWrite(repo: string, login: string): void;
+  labels(repo: string): Label[];
 }
 
 interface Store {
@@ -70,6 +71,7 @@ export function fakeGitHub(): FakeGitHub {
       s.blockers.set(n, (s.blockers.get(n) ?? new Set()).add(blocker));
     },
     grantWrite: (repo, login) => void store(repo).writers.add(login),
+    labels: (repo) => [...store(repo).labels.values()],
 
     searchRepos: async () => [...stores.values()].map((s) => s.repo),
     readFile: async (repo, path) => store(repo).files[path] ?? null,
@@ -97,7 +99,8 @@ export function fakeGitHub(): FakeGitHub {
       const i = need(repo, n);
       i.labels = i.labels.filter((l) => l.name !== label);
     },
-    ensureLabel: async (repo, label) => void store(repo).labels.set(label.name, label),
+    // Like GitHub, an existing label is left as it is.
+    ensureLabel: async (repo, label) => void (store(repo).labels.has(label.name) || store(repo).labels.set(label.name, label)),
     comment: async (repo, n, body) => {
       const s = store(repo);
       s.comments.set(n, [...(s.comments.get(n) ?? []), { body, user: { login: ACTION_LOGIN }, created_at: new Date().toISOString() }]);
