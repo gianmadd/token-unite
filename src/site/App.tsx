@@ -16,7 +16,7 @@ export function useSnapshot(): SnapshotState {
       fetch(`${import.meta.env.BASE_URL}snapshot.json`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`snapshot.json: ${r.status}`))))
         .then((s: Snapshot) => {
-          if (s.version !== 2) throw new Error(`snapshot version ${s.version} is not supported`);
+          if (s.version !== 3) throw new Error(`snapshot version ${s.version} is not supported`);
           setState({ snapshot: s, error: null, stale: false });
         })
         // A failed refresh keeps the data already shown.
@@ -45,7 +45,7 @@ export function App() {
   const project = route.view === 'project' ? snapshot?.projects.find((p) => p.repo === route.repo) : undefined;
 
   useEffect(() => {
-    // #how and #maintainers are anchors on the list; a route change must not leave the page scrolled mid-way.
+    // #how is an anchor on the list; a route change must not leave the page scrolled mid-way.
     const target = route.view === 'list' && hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
     if (target) target.scrollIntoView();
     else if (snapshot) scrollTo(0, 0);
@@ -58,7 +58,6 @@ export function App() {
         <nav>
           <a href="#" className={route.view === 'project' || hash.length < 2 ? 'on' : ''}>Projects</a>
           <a href="#how">How it works</a>
-          <a href="#maintainers">Join as Maintainer</a>
         </nav>
       </header>
       {error && !snapshot ? (
