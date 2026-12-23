@@ -1,4 +1,4 @@
-// The manifest a repository carries to be a Project.
+// The optional file a Project can carry to set its pitch and rules.
 import { parse } from 'yaml';
 
 export const MANIFEST_PATH = '.token-unite.yml';
@@ -6,24 +6,17 @@ export const MANIFEST_PATH = '.token-unite.yml';
 export interface Manifest {
   pitch: string | null;
   rules: string | null;
-  maxOpenPrs: number | null;
 }
 
-/** null means the repository is not a Project; a key of the wrong kind reads as absent. */
-export function parseManifest(text: string | null): Manifest | null {
-  if (text === null) return null;
+/** A missing, unreadable or malformed file reads as empty; a key of the wrong kind reads as absent. */
+export function parseManifest(text: string | null): Manifest {
   let doc: unknown;
   try {
-    doc = parse(text);
+    doc = text === null ? null : parse(text);
   } catch {
-    return null;
+    doc = null;
   }
-  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return null;
-  const m = doc as Record<string, unknown>;
+  const m = typeof doc === 'object' && doc !== null && !Array.isArray(doc) ? (doc as Record<string, unknown>) : {};
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
-  return {
-    pitch: str(m.pitch),
-    rules: str(m.rules),
-    maxOpenPrs: Number.isInteger(m.max_open_prs) && (m.max_open_prs as number) >= 1 ? (m.max_open_prs as number) : null,
-  };
+  return { pitch: str(m.pitch), rules: str(m.rules) };
 }

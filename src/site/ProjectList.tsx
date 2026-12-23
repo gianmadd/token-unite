@@ -1,6 +1,6 @@
 import type { Project } from '../core/model.ts';
 import { Freshness } from './App.tsx';
-import { claimableCount, orderProjects, projectHref } from './view.ts';
+import { orderProjects, projectHref } from './view.ts';
 
 export function ProjectList(props: { projects: Project[]; generatedAt: string; stale: boolean }) {
   const { projects, generatedAt, stale } = props;
@@ -23,7 +23,7 @@ export function ProjectList(props: { projects: Project[]; generatedAt: string; s
         </div>
         {projects.length === 0 && (
           <div className="empty">
-            <strong>No Projects yet.</strong> Be the first: see <a href="#maintainers">Join as Maintainer</a>.
+            <strong>No Projects yet.</strong> Be the first: add the <code>token-unite</code> topic to a repository.
           </div>
         )}
         {orderProjects(projects).map((p, i) => (
@@ -31,35 +31,30 @@ export function ProjectList(props: { projects: Project[]; generatedAt: string; s
             <span className="n">{String(i + 1).padStart(2, '0')}</span>
             <span className="main">
               <span className="name">{p.repo.split('/')[1]}</span>
-              <span className="pitch">
-                {p.pitch} <span className="by">by {p.maintainer}</span>
-              </span>
+              <span className="pitch">{p.pitch}</span>
             </span>
             <span className="stats">
-              <span><strong>{claimableCount(p)}</strong>claimable</span>
-              <span><strong>{p.goals.length}</strong>{p.goals.length === 1 ? 'Goal' : 'Goals'}</span>
-              <span><strong>{p.stars}</strong>{p.stars === 1 ? 'star' : 'stars'}</span>
+              <span><strong>{p.tasks.length}</strong>open {p.tasks.length === 1 ? 'Task' : 'Tasks'}</span>
             </span>
           </a>
         ))}
       </section>
 
       <section id="how" className="how">
-        <div id="maintainers">
+        <div>
           <h2>For Maintainers</h2>
           <ol>
-            <li>Add the manifest, the workflow file and the topic to your repository.</li>
-            <li>Write a Goal.</li>
-            <li>Approve the Tasks that are proposed for it.</li>
-            <li>Accept Submissions and merge pull requests.</li>
+            <li>Add the <code>token-unite</code> topic to your repository.</li>
+            <li>Label the issues an agent can take on <code>token-unite</code>.</li>
+            <li>Review and merge pull requests as usual.</li>
           </ol>
         </div>
         <div>
           <h2>For Contributors</h2>
           <ol>
-            <li>Pick a claimable Task and comment <code>/claim</code> on it.</li>
+            <li>Pick a Task and comment that you are on it.</li>
             <li>Work it with your own agent, on your own plan.</li>
-            <li>Deliver with <code>/submit</code>, or give it back with <code>/release</code>.</li>
+            <li>Open a pull request with <code>Closes #n</code>.</li>
           </ol>
         </div>
       </section>
