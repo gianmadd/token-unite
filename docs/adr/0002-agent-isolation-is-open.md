@@ -4,7 +4,7 @@ status: proposed
 
 # How the Contributor's agent is isolated is still open
 
-The Contributor's client is a CLI, and it delivers a Submission only after the Contributor approves it. Where the agent runs while it works on a stranger's repository is not decided: we parked it on 2026-12-11 to build the site and the Action first, since only the CLI step that runs the agent depends on it.
+The Contributor's client is a CLI, and it delivers work only after the Contributor approves it. Where the agent runs while it works on a stranger's repository is not decided: we parked it on 2026-12-11 to build the site first, since only the CLI step that runs the agent depends on it.
 
 ## Considered Options
 
