@@ -1,6 +1,6 @@
 # token-unite
 
-People spend the AI subscription capacity they would otherwise waste on open source projects that asked for help, each with their own agent on their own machine.
+Give the AI capacity you don't use to open source projects that asked for help: your agent works their Tasks, on your machine.
 
 ## Language
 
